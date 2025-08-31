@@ -1,0 +1,14 @@
+version: "2"
+
+services:
+  whoami-geo:
+    image: whoami-geo:latest
+    restart: always
+    environment:
+      - TRUST_PROXY=1
+    networks:
+      - web
+
+networks:
+  web:
+    external: true

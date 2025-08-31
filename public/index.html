@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>whoami-geo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a2d;
+      --muted: #8fa1c1;
+      --text: #e8eefc;
+      --accent: #6ea8fe;
+      --ok: #40c057;
+      --warn: #fab005;
+      --bad: #fa5252;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    * { box-sizing: border-box; }
+
+    /* Fill overscroll gaps; backdrop color behind gradient */
+    html, body { background-color: #0b1020; }
+
+    /* Normal page scroll, gradient moved off body */
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background: transparent;  /* gradient is on html::before */
+    }
+
+    /* Fixed, non-scrolling gradient backdrop */
+    html::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(1200px 800px at 20% -10%, #1f2a4a 0%, transparent 60%),
+        radial-gradient(900px 700px at 100% 0%, #1a233f 0%, transparent 55%),
+        linear-gradient(180deg, #0a0f1e 0%, #0b1020 100%);
+      background-repeat: no-repeat, no-repeat, no-repeat;
+      background-size: cover;
+      backface-visibility: hidden;
+      transform: translateZ(0);
+      pointer-events: none;
+    }
+
+    /* Content container (no inner scrollbar) */
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 24px 64px;  /* gutters + extra bottom space */
+      box-sizing: border-box;
+      min-height: 100vh;
+    }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    .brand { font-weight: 800; letter-spacing: 0.5px; font-size: 20px; opacity: .9 }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 16px; padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+    }
+
+    /* Grid container: we’ll still declare columns, but force each card to span full width */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    /* One card per row */
+    .hero > .card { grid-column: 1 / -1; }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; }
+    }
+
+    .ip {
+      font-family: var(--mono); font-size: clamp(18px, 3.2vw, 28px);
+      background: #0c1325; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.08);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+    }
+    .muted { color: var(--muted); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .row { grid-template-columns: 1fr; } }
+
+    .kvs { display: grid; grid-template-columns: 1fr 2fr; gap: 8px 12px; }
+    .kvs div.k { color: var(--muted); }
+    .badge {
+      padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14);
+      font-size: 12px; letter-spacing: .2px; background: rgba(255,255,255,.04);
+    }
+    .pill {
+      font-family: var(--mono); background: #0c1325; padding: 8px 10px;
+      border-radius: 8px; border: 1px solid rgba(255,255,255,.08); word-break: break-all;
+    }
+    button.copy {
+      cursor: pointer; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.04); color: var(--text);
+    }
+
+    pre.json {
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.45; color: #c3d4ff; background: #0b1226;
+      padding: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); overflow: auto; max-height: 520px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">whoami-geo</div>
+      <div class="badge" id="proto"></div>
+    </header>
+
+    <div class="hero">
+      <div class="card">
+        <div class="ip"><span><strong>IPv4:</strong> <span id="ip4">…</span></span><button class="copy" id="copy-ip4">Copy</button></div>
+        <div class="ip"><span><strong>IPv6:</strong> <span id="ip6">…</span></span><button class="copy" id="copy-ip6">Copy</button></div>
+
+        <div class="kvs">
+          <div class="k">Reverse DNS</div><div id="ptr" class="pill">…</div>
+          <div class="k">ASN / Org</div><div id="asn" class="pill">…</div>
+          <div class="k">ISP / Route</div><div id="isp" class="pill">…</div>
+          <div class="k">Location</div><div id="loc" class="pill">…</div>
+          <div class="k">Timezone</div><div id="tz" class="pill">…</div>
+          <div class="k">Proxy/VPN/Tor</div><div id="px" class="pill">…</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="muted">Curl example</div>
+            <div class="pill" id="curl">curl -s https://your.host/api/whoami | jq .</div>
+          </div>
+          <div>
+            <div class="muted">User-Agent</div>
+            <div class="pill" id="ua">…</div>
+          </div>
+        </div>
+        <div style="height: 10px"></div>
+        <div class="row">
+          <div>
+            <div class="muted">Accepted-Language</div>
+            <div class="pill" id="al">…</div>
+          </div>
+          <div>
+            <div class="muted">Resolved From</div>
+            <div class="pill" id="src">…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="muted" style="margin-bottom:8px">Forwarded Headers</div>
+        <div class="kvs" id="hdrs"></div>
+      </div>
+
+      <div class="card">
+        <div class="muted" style="margin-bottom:8px">IPs Chain</div>
+        <div class="pill" id="ips">…</div>
+      </div>
+
+      <div class="card">
+        <div class="muted" style="margin-bottom:8px">Raw JSON</div>
+        <pre class="json" id="json">…</pre>
+      </div>
+    </div>
+
+    <div style="height: 16px"></div>
+
+    <div class="footer">
+      Geo by ipwho.is: https://ipwho.is/ — Project MIT-licensed.
+    </div>
+  </div>
+
+  <script>
+    function ccToFlag(cc) {
+      if (!cc || cc.length !== 2) return "";
+      const base = 127397;
+      return String.fromCodePoint(cc[0].toUpperCase().charCodeAt(0) + base)
+           + String.fromCodePoint(cc[1].toUpperCase().charCodeAt(0) + base);
+    }
+    function setKV(container, label, value) {
+      const kvs = document.getElementById(container);
+      const k = document.createElement("div"); k.className = "k"; k.textContent = label;
+      const v = document.createElement("div"); v.className = "pill"; v.textContent = value ?? "—";
+      kvs.appendChild(k); kvs.appendChild(v);
+    }
+
+    // Strict IP validators (UI-side)
+    function isIPv4(s) { return typeof s === "string" && /^\d{1,3}(\.\d{1,3}){3}$/.test(s); }
+    function isIPv6(s) {
+      if (typeof s !== "string" || !s.includes(":")) return false;
+      s = s.replace(/^\[|\]$/g, "");
+      if (s.toLowerCase().startsWith("::ffff:")) return false;
+      return /^[0-9a-f:]+$/i.test(s);
+    }
+
+    // Fetch the client's IPv6 directly (won't downgrade to IPv4)
+    async function getClientIPv6() {
+      try {
+        // v6-only; fails on IPv4-only clients
+        // Docs: https://ipinfo.io/missingauth
+        const r = await fetch("https://v6.ipinfo.io/json", { cache: "no-store" });
+        if (r.ok) {
+          const j = await r.json();
+          if (isIPv6(j.ip)) return j.ip;
+        }
+      } catch (_) {}
+      try {
+        // v6-only ipify endpoint (NOT api64)
+        // Docs: https://www.ipify.org/
+        const r2 = await fetch("https://api6.ipify.org?format=json", { cache: "no-store" });
+        if (r2.ok) {
+          const j2 = await r2.json();
+          if (isIPv6(j2.ip)) return j2.ip;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function main() {
+      const r = await fetch("/api/whoami", { cache: "no-store" });
+      const data = await r.json();
+
+      // IPv4 from server result only
+      let ip4 = "";
+      if (isIPv4(data?.client?.ip_v4)) ip4 = data.client.ip_v4;
+      else if (isIPv4(data?.client?.ip)) ip4 = data.client.ip;
+
+      // IPv6: prefer true v6 from server; otherwise try browser v6; NEVER accept IPv4 here
+      let ip6 = "";
+      if (isIPv6(data?.client?.ip_v6)) ip6 = data.client.ip_v6;
+      else if (isIPv6(data?.client?.ip)) ip6 = data.client.ip;
+      if (!ip6) {
+        const v6 = await getClientIPv6();
+        if (v6 && isIPv6(v6)) {
+          ip6 = v6;
+          data.client = data.client || {};
+          data.client.ip_v6_client = v6;  // mark as client-fetched
+        }
+      }
+
+      // Set UI + copy buttons
+      document.getElementById("ip4").textContent = ip4 || "—";
+      document.getElementById("ip6").textContent = ip6 || "—";
+      document.getElementById("copy-ip4").onclick = () => navigator.clipboard.writeText(ip4 || "");
+      document.getElementById("copy-ip6").onclick = () => navigator.clipboard.writeText(ip6 || "");
+
+      // Reverse DNS
+      const ptr = data?.client?.reverse_dns || "—";
+      document.getElementById("ptr").textContent = ptr;
+
+      // ASN / Org
+      const asn = data?.geo?.asn ? `AS${data.geo.asn}` : "—";
+      const org = data?.geo?.org || "—";
+      document.getElementById("asn").textContent = `${asn} • ${org}`;
+
+      // ISP / Route
+      const isp = data?.geo?.isp || "—";
+      const route = data?.geo?.route || "—";
+      document.getElementById("isp").textContent = `${isp} • ${route}`;
+
+      // Location
+      const cc = data?.geo?.country_code || "";
+      const locParts = [ccToFlag(cc), data?.geo?.city, data?.geo?.region, data?.geo?.country]
+        .filter(Boolean).join(" · ");
+      const lat = data?.geo?.latitude, lon = data?.geo?.longitude;
+      const maps = (lat && lon) ? ` — https://maps.google.com/?q=${lat},${lon}` : "";
+      document.getElementById("loc").textContent = locParts + (maps ? maps : "");
+
+      // TZ
+      const tz = data?.geo?.timezone || "—";
+      const utc = data?.geo?.utc_offset || "";
+      document.getElementById("tz").textContent = tz + (utc ? ` (${utc})` : "");
+
+      // Proxy/VPN/Tor/Hosting
+      const px = [
+        data?.geo?.proxy ? "proxy" : null,
+        data?.geo?.vpn ? "vpn" : null,
+        data?.geo?.tor ? "tor" : null,
+        data?.geo?.hosting ? "abuse-host" : null
+      ].filter(Boolean);
+      document.getElementById("px").textContent = px.length ? px.join(", ") : "none";
+
+      // HTTP meta
+      const ua = data?.http?.user_agent || "—";
+      document.getElementById("ua").textContent = ua;
+      const al = data?.http?.accept_language || "—";
+      document.getElementById("al").textContent = al;
+      const src = data?.client?.resolved_from || "—";
+      document.getElementById("src").textContent = src;
+
+      // Host/proto
+      const proto = (data?.connection?.secure ? "https" : data?.connection?.protocol) || "http";
+      const host = data?.connection?.host || window.location.host;
+      document.getElementById("proto").textContent = `${proto} • ${host}`;
+
+      // Forwarded headers
+      const headers = data?.http?.headers_sample || {};
+      for (const [k, v] of Object.entries(headers)) setKV("hdrs", k, v || "—");
+
+      // IP chain
+      const chain = data?.client?.ips_chain && data.client.ips_chain.length
+        ? data.client.ips_chain.join(", ")
+        : "—";
+      document.getElementById("ips").textContent = chain;
+
+      // Curl example
+      document.getElementById("curl").textContent = `curl -s https://${host}/api/whoami | jq .`;
+
+      // Raw JSON
+      document.getElementById("json").textContent = JSON.stringify(data, null, 2);
+    }
+
+    main().catch(err => {
+      document.getElementById("json").textContent = String(err);
+    });
+  </script>
+</body>
+</html>
